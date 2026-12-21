@@ -19,6 +19,7 @@ struct ItemEditView: View {
     /// Called after save, discard, or vault lock asks the enclosing presentation to close.
     let onClose: () -> Void
     var closeTrigger: Int = 0
+    var saveTrigger: Int = 0
     var onCloseRequestCancelled: (() -> Void)? = nil
 
     /// Whether the discard confirmation alert is currently showing.
@@ -171,6 +172,9 @@ struct ItemEditView: View {
         }
         .onChange(of: closeTrigger) {
             handleDiscard()
+        }
+        .onChange(of: saveTrigger) {
+            viewModel.save()
         }
     }
 

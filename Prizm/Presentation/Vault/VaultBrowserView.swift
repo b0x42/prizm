@@ -498,6 +498,7 @@ struct VaultBrowserView: View {
                     viewModel: createViewModel,
                     onClose: closeCreateEditor,
                     closeTrigger: editCloseTrigger,
+                    saveTrigger: viewModel.saveTrigger,
                     onCloseRequestCancelled: {
                         pendingItemSelectionIDs = nil
                     }
@@ -627,17 +628,6 @@ struct VaultBrowserView: View {
                 AccessibilityNotification.Announcement(error).post()
             }
         }
-        .onChange(of: viewModel.createItemType) { _, type in
-            guard let type else { return }
-            createViewModel = makeCreateViewModel(
-                type,
-                viewModel.selectedCollectionId ?? viewModel.selectedFolderId
-            )
-            viewModel.setItemEditing(true)
-        }
-        .onChange(of: viewModel.saveTrigger) {
-            createViewModel?.save()
-        }
         .background {
             Button("") {
                 isSearchFieldFocused = true
@@ -667,11 +657,20 @@ struct VaultBrowserView: View {
         }
     }
 
+    private func openCreateEditor(for type: ItemType) {
+        viewModel.createItemType = type
+        createViewModel = makeCreateViewModel(
+            type,
+            viewModel.selectedCollectionId ?? viewModel.selectedFolderId
+        )
+        viewModel.setItemEditing(true)
+    }
+
     private var newItemMenu: some View {
         Menu {
             ForEach(ItemType.allCases) { type in
                 Button {
-                    viewModel.createItemType = type
+                    openCreateEditor(for: type)
                 } label: {
                     Label(type.displayName, systemImage: type.sfSymbol)
                 }
@@ -699,7 +698,7 @@ struct VaultBrowserView: View {
         .disabled(viewModel.isEditingItem)
         .menuIndicator(.hidden)
         .background {
-            Button("") { viewModel.createItemType = .login }
+            Button("") { openCreateEditor(for: .login) }
                 .keyboardShortcut("n", modifiers: .command)
                 .frame(width: 0, height: 0)
                 .opacity(0)
