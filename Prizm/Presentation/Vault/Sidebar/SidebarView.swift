@@ -57,7 +57,22 @@ struct SidebarView: View {
     @State private var isContextPickerPresented = false
 
     private var folderTree: [FolderTreeNode] {
-        FolderTreeNode.buildTree(from: folders)
+        FolderTreeNode.buildTree(from: visibleFolders)
+    }
+
+    /// In an organization context, only folders holding at least one item of that
+    /// organization are listed (matching the Bitwarden web vault). Parents of a non-empty
+    /// nested folder are kept so the hierarchy stays navigable. `itemCounts` is already
+    /// scoped to the active context by `VaultBrowserViewModel.refreshCounts()`.
+    private var visibleFolders: [Folder] {
+        guard case .organization = navigationContext else { return folders }
+        let nonEmptyNames = folders
+            .filter { (itemCounts[.folder($0.id)] ?? 0) > 0 }
+            .map { $0.name.lowercased() }
+        return folders.filter { folder in
+            let name = folder.name.lowercased()
+            return nonEmptyNames.contains { $0 == name || $0.hasPrefix(name + "/") }
+        }
     }
 
     private var selectedOrganization: Organization? {
@@ -207,9 +222,11 @@ struct SidebarView: View {
             return section != .organizations || !organizations.isEmpty
         }
 
-        // Folders stay visible in an organization context: Bitwarden folders are per-user
-        // and also apply to org items, and folder counts are already scoped to the context.
+        // Bitwarden folders are per-user and also apply to org items, so they stay
+        // available in an organization context - hidden only when none is relevant there.
         switch (section, navigationContext) {
+        case (.folders, .organization):
+            return !visibleFolders.isEmpty || isCreatingFolder
         case (.organizations, .personal):
             return false
         case (.organizations, _):
@@ -316,7 +333,7 @@ struct SidebarView: View {
                     onRenameFolder: { id, name in onRenameFolder?(id, name) }
                 )
             }
-            if folders.isEmpty && !isCreatingFolder {
+            if visibleFolders.isEmpty && !isCreatingFolder {
                 Text("No folders")
                     .font(Typography.listSubtitle)
                     .foregroundStyle(.secondary)
