@@ -1,141 +1,269 @@
-name: Release
+name: macOS release
 
 on:
   push:
     tags:
       - "v*"
+      - "[0-9]*"
 
 permissions:
   contents: read
 
+concurrency:
+  group: macos-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  validate-tag:
-    name: Validate Tag
+  validate:
+    name: Validate tag
     runs-on: ubuntu-latest
     steps:
-      - name: Check semver format
+      - name: Check semantic version
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag '$TAG' is not valid semver (expected vMAJOR.MINOR.PATCH)"
+          if [[ ! "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' must use MAJOR.MINOR.PATCH, optionally prefixed with v"
             exit 1
           fi
 
   test:
     name: Test
+    needs: validate
     runs-on: macos-26
-    needs: validate-tag
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Select Xcode
-        run: sudo xcode-select --switch $(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer
+        run: |
+          XCODE_APP="$(printf '%s\n' /Applications/Xcode*.app | sort -V | tail -1)"
+          sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
 
-      - name: Install xcpretty
-        run: gem install xcpretty --no-document
-
-      - name: Create signing config
+      - name: Create local build configuration
         run: cp Prizm/LocalConfig.xcconfig.template Prizm/LocalConfig.xcconfig
 
       - name: Run tests
         run: |
+          set -o pipefail
           xcodebuild test \
             -project "Prizm/Prizm.xcodeproj" \
             -scheme "Prizm" \
             -destination "platform=macOS" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            | xcpretty || exit ${PIPESTATUS[0]}
+            CODE_SIGNING_ALLOWED=NO
 
-  build-dmg:
-    name: Build & Package DMG
-    runs-on: macos-26
+  build:
+    name: Sign and notarize macOS
     needs: test
-    permissions:
-      contents: write
-
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APPLE_CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
+      APPLE_CSC_KEY_PASSWORD: ${{ secrets.APPLE_CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Select Xcode
-        run: sudo xcode-select --switch $(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer
-
-      - name: Install xcpretty
-        run: gem install xcpretty --no-document
-
-      - name: Create signing config (unsigned release build)
-        run: cp Prizm/LocalConfig.xcconfig.template Prizm/LocalConfig.xcconfig
-
-      - name: Build Release (no signing)
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          XCODE_APP="$(printf '%s\n' /Applications/Xcode*.app | sort -V | tail -1)"
+          sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
+
+      - name: Check signing credentials
+        run: |
+          for name in \
+            APPLE_CSC_LINK \
+            APPLE_CSC_KEY_PASSWORD \
+            APPLE_ID \
+            APPLE_APP_SPECIFIC_PASSWORD \
+            APPLE_TEAM_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Import Developer ID certificate
+        run: |
+          CERTIFICATE_PATH="$RUNNER_TEMP/developer-id.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/prizm-build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 32)"
+
+          CERTIFICATE_BASE64="${APPLE_CSC_LINK#*,}"
+          printf '%s' "$CERTIFICATE_BASE64" | base64 -D > "$CERTIFICATE_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERTIFICATE_PATH" \
+            -k "$KEYCHAIN_PATH" \
+            -P "$APPLE_CSC_KEY_PASSWORD" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+          security set-key-partition-list \
+            -S apple-tool:,apple: \
+            -s \
+            -k "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+
+          SIGNING_IDENTITY="$(
+            security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+              | awk -F '"' '/Developer ID Application/ { print $2; exit }'
+          )"
+          if [[ -z "$SIGNING_IDENTITY" ]]; then
+            echo "::error::Developer ID Application identity not found"
+            exit 1
+          fi
+
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          echo "SIGNING_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build universal Release app
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          cp Prizm/LocalConfig.xcconfig.template Prizm/LocalConfig.xcconfig
           xcodebuild \
             -project "Prizm/Prizm.xcodeproj" \
             -scheme "Prizm" \
             -configuration Release \
-            -derivedDataPath build/ \
+            -destination "generic/platform=macOS" \
+            -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            MARKETING_VERSION="${VERSION}" \
-            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
-            build | xcpretty || exit ${PIPESTATUS[0]}
+            MARKETING_VERSION="${VERSION#v}" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            build
 
-      - name: Create DMG
+      - name: Sign and notarize app
         run: |
-          APP="build/Build/Products/Release/Prizm.app"
-          VERSION="${GITHUB_REF_NAME}"
-          DMG_NAME="Prizm-${VERSION}.dmg"
+          APP="$GITHUB_WORKSPACE/build/Build/Products/Release/Prizm.app"
+          ZIP="$RUNNER_TEMP/Prizm.zip"
 
-          STAGING="dmg-staging"
-          mkdir -p "$STAGING"
-          cp -R "$APP" "$STAGING/Prizm.app"
+          codesign \
+            --force \
+            --options runtime \
+            --timestamp \
+            --entitlements "Prizm/Prizm/PrizmRelease.entitlements" \
+            --sign "$SIGNING_IDENTITY" \
+            "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+          ditto -c -k --keepParent "$APP" "$ZIP"
+          xcrun notarytool submit "$ZIP" \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" \
+            --wait
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=4 "$APP"
+
+      - name: Create and notarize DMG
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          APP="$GITHUB_WORKSPACE/build/Build/Products/Release/Prizm.app"
+          OUTPUT="$GITHUB_WORKSPACE/release"
+          STAGING="$RUNNER_TEMP/dmg-staging"
+          DMG="$OUTPUT/Prizm-${TAG}.dmg"
+
+          mkdir -p "$OUTPUT" "$STAGING"
+          ditto "$APP" "$STAGING/Prizm.app"
           ln -s /Applications "$STAGING/Applications"
-
           hdiutil create \
-            -volname "Prizm ${VERSION}" \
+            -volname "Prizm ${TAG#v}" \
             -srcfolder "$STAGING" \
             -ov \
             -format UDZO \
-            "$DMG_NAME"
+            "$DMG"
 
-          echo "DMG_PATH=$DMG_NAME" >> "$GITHUB_ENV"
+          codesign \
+            --force \
+            --timestamp \
+            --sign "$SIGNING_IDENTITY" \
+            "$DMG"
+          xcrun notarytool submit "$DMG" \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" \
+            --wait
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
 
-      - name: Upload DMG to GitHub Release (draft)
-        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228  # v3.0.2
+          cd "$OUTPUT"
+          shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          files: ${{ env.DMG_PATH }}
-          draft: true
-          generate_release_notes: true
+          name: prizm-macos-release
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove temporary keychain
+        if: always()
+        run: |
+          if [[ -n "${KEYCHAIN_PATH:-}" ]]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: prizm-macos-release
+          path: release
+
+      - name: Create or update release
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+            gh release edit "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --latest
+          else
+            gh release create "$TAG" release/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Prizm ${TAG#v}" \
+              --generate-notes \
+              --latest
+          fi
 
       - name: Update Homebrew cask
         env:
           TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
-
           if [[ -z "${TAP_GITHUB_TOKEN:-}" ]]; then
-            echo "::warning::TAP_GITHUB_TOKEN is not set — skipping Homebrew cask update"
+            echo "::warning::TAP_GITHUB_TOKEN is not set; skipping Homebrew cask update"
             exit 0
           fi
 
-          SHA=$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')
-          VERSION="${GITHUB_REF_NAME#v}"
-
-          git clone "https://x-access-token:${TAP_GITHUB_TOKEN}@github.com/b0x42/homebrew-prizm.git" tap
+          VERSION="${TAG#v}"
+          SHA="$(cut -d ' ' -f 1 "release/Prizm-${TAG}.dmg.sha256")"
+          git clone \
+            "https://x-access-token:${TAP_GITHUB_TOKEN}@github.com/b0x42/homebrew-prizm.git" \
+            tap
           cd tap
-
-          sed -i '' "s/version \".*\"/version \"${VERSION}\"/" Casks/prizm.rb
-          sed -i '' "s/sha256 \".*\"/sha256 \"${SHA}\"/" Casks/prizm.rb
-
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
-          git commit -am "Update prizm to ${VERSION}"
-          git push || {
-            echo "::error::Homebrew cask push failed for ${VERSION} — update b0x42/homebrew-prizm manually. SHA: ${SHA}"
-            exit 1
-          }
+          sed -i "s/version \".*\"/version \"${VERSION}\"/" Casks/prizm.rb
+          sed -i "s/sha256 \".*\"/sha256 \"${SHA}\"/" Casks/prizm.rb
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git commit -am "Update Prizm to ${VERSION}"
+          git push
