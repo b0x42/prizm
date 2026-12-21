@@ -207,9 +207,9 @@ struct SidebarView: View {
             return section != .organizations || !organizations.isEmpty
         }
 
+        // Folders stay visible in an organization context: Bitwarden folders are per-user
+        // and also apply to org items, and folder counts are already scoped to the context.
         switch (section, navigationContext) {
-        case (.folders, .organization):
-            return false
         case (.organizations, .personal):
             return false
         case (.organizations, _):
