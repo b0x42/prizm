@@ -57,7 +57,9 @@ jobs:
   build:
     name: Sign and notarize macOS
     needs: test
-    runs-on: macos-26
+    # Building only needs Xcode 26 (shipped on the macOS 15 image), not a macOS 26 host.
+    # The Intel pool avoids the arm64 queue, which repeatedly failed to acquire a runner.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       APPLE_CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
