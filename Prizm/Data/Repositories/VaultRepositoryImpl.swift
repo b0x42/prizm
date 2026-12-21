@@ -129,10 +129,11 @@ actor VaultRepositoryImpl: VaultRepository {
         for type in ItemType.allCases {
             bySelection[.type(type)] = sorted(active.filter { $0.content.matchesItemType(type) })
         }
+        // Bitwarden folders are per-user and an org cipher's folderId is stored per user,
+        // so org items belong in folders too. Context scoping (personal vs. organization)
+        // is applied in the Presentation layer.
         for folder in folderStore {
-            bySelection[.folder(folder.id)] = sorted(active.filter {
-                $0.organizationId == nil && $0.folderId == folder.id
-            })
+            bySelection[.folder(folder.id)] = sorted(active.filter { $0.folderId == folder.id })
         }
         // Index by collection - cover all collectionIds referenced in items, not just those
         // present in collectionStore. Items may reference collections that haven't been fetched
