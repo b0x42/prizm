@@ -1,3 +1,8 @@
+> [!WARNING]
+> **Prizm is no longer maintained and this repository is archived.** There will be no new releases, bug fixes or security fixes. Keep that in mind before trusting it with your passwords.
+>
+> **You are welcome to [fork this project](https://github.com/b0x42/prizm/fork) and continue developing it.** Prizm is [MIT licensed](LICENSE): you can use, change and redistribute it, as long as you keep the copyright and license notice. Issues and pull requests here are read-only.
+
 <div align="center">
 
 # Prizm
@@ -126,18 +131,6 @@ The app is open source. Verify these claims by reading the code. See [SECURITY.m
 
 Any shortcut can be remapped in **System Settings → Keyboard → Keyboard Shortcuts → App Shortcuts**. Add a rule for Prizm with the exact menu item name and your preferred key combination.
 
-## Roadmap
-
-| Now | Next | Later |
-|---|---|---|
-| Background sync | Watchtower / breach check | Passkey support |
-| Multiple accounts | Bitwarden cloud login | Browser auto-fill extension |
-| | | Full support for KDBX 4 (KeePass) |
-
-**Now** — actively in development. **Next** — planned for the following 3–6 months. **Later** — on the list with no fixed timeline.
-
-Want to shift something up the list? [Open an issue](https://github.com/b0x42/prizm/issues) — priorities are driven by user feedback.
-
 ## Known Limitations
 
 - **Not notarized** — The app is not signed with an Apple Developer ID. On first launch, right-click and choose Open to bypass Gatekeeper.
@@ -147,13 +140,9 @@ Want to shift something up the list? [Open an issue](https://github.com/b0x42/pr
 - **No offline vault creation** — Creating or editing items requires an active server connection.
 - **Attachment size limit** — Files larger than 500 MB are rejected. Bitwarden-hosted servers require a premium subscription for attachments; Vaultwarden is unaffected.
 
-## Contributing
+## Continuing development
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for prerequisites, build instructions, and the architecture overview.
-
-Changes follow an **openspec** workflow: each feature lives in `openspec/changes/<name>/` with a proposal, design, and task list before any code is written. See `openspec/` for active and archived changes.
-
-Pull requests welcome. Please open an issue first for anything significant.
+This project is not accepting issues or pull requests. Fork it and see [DEVELOPMENT.md](DEVELOPMENT.md) for prerequisites, build instructions, and the architecture overview.
 
 ---
 
