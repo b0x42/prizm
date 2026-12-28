@@ -63,8 +63,9 @@ struct ItemEditView: View {
             }
             .padding(.bottom, Spacing.pageHeaderBottom)
 
-            // Collection picker - shown for org items (replaces folder picker).
-            // Folder picker - shown for personal items when folders exist.
+            // Collection picker - shown for org items.
+            // Folder picker - shown for every item when folders exist: Bitwarden folders are
+            // per-user, so org items can be filed in a personal folder too.
             if viewModel.draft.organizationId != nil {
                 // Org item: collection picker
                 let orgCollections = viewModel.collections.filter {
@@ -101,7 +102,9 @@ struct ItemEditView: View {
                         .padding(.horizontal, Spacing.rowHorizontal)
                     }
                 }
-            } else if !viewModel.folders.isEmpty {
+            }
+
+            if !viewModel.folders.isEmpty {
                 DetailSectionCard("Folder") {
                     HStack {
                         SearchableSelect(

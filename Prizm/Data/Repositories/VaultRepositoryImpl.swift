@@ -459,7 +459,8 @@ actor VaultRepositoryImpl: VaultRepository {
             items[i] = VaultItem(
                 id: old.id, name: old.name, isFavorite: old.isFavorite, isDeleted: old.isDeleted,
                 creationDate: old.creationDate, revisionDate: old.revisionDate,
-                content: old.content, reprompt: old.reprompt, attachments: old.attachments, folderId: nil
+                content: old.content, reprompt: old.reprompt, attachments: old.attachments,
+                folderId: nil, organizationId: old.organizationId, collectionIds: old.collectionIds
             )
         }
         buildIndexes()
@@ -522,7 +523,8 @@ actor VaultRepositoryImpl: VaultRepository {
         items[idx] = VaultItem(
             id: old.id, name: old.name, isFavorite: old.isFavorite, isDeleted: old.isDeleted,
             creationDate: old.creationDate, revisionDate: old.revisionDate,
-            content: old.content, reprompt: old.reprompt, attachments: old.attachments, folderId: folderId
+            content: old.content, reprompt: old.reprompt, attachments: old.attachments,
+            folderId: folderId, organizationId: old.organizationId, collectionIds: old.collectionIds
         )
         buildIndexes()
         logger.info("Item moved to folder: \(itemId, privacy: .public)")
@@ -535,7 +537,8 @@ actor VaultRepositoryImpl: VaultRepository {
             items[i] = VaultItem(
                 id: old.id, name: old.name, isFavorite: old.isFavorite, isDeleted: old.isDeleted,
                 creationDate: old.creationDate, revisionDate: old.revisionDate,
-                content: old.content, reprompt: old.reprompt, attachments: old.attachments, folderId: folderId
+                content: old.content, reprompt: old.reprompt, attachments: old.attachments,
+                folderId: folderId, organizationId: old.organizationId, collectionIds: old.collectionIds
             )
         }
         buildIndexes()

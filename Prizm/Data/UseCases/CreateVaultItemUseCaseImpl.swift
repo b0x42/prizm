@@ -92,10 +92,10 @@ final class VaultItemTransferUseCaseImpl: MoveVaultItemUseCase, DuplicateVaultIt
         }
 
         if let currentOrganizationId = item.organizationId,
-           case .organization(let destinationOrganizationId, let collectionId) = destination,
+           case .organization(let destinationOrganizationId, let collectionId, let folderId) = destination,
            currentOrganizationId == destinationOrganizationId {
             var draft = DraftVaultItem(item)
-            draft.folderId = nil
+            draft.folderId = folderId
             draft.collectionIds = collectionId.map { [$0] } ?? []
             return try await repository.update(draft)
         }

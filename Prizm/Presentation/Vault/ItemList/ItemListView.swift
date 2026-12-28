@@ -175,6 +175,12 @@ struct ItemListView: View {
                             .listSectionSeparator(.hidden)
                         }
                     }
+                    // Workaround: the AppKit table backing `List` on macOS caches row heights by
+                    // position and does not always re-measure them when rows are inserted or
+                    // removed (e.g. while filtering a search), so a row could inherit a section
+                    // header's height and render cropped. A new identity per item set forces a
+                    // fresh table; selection and taps on the same items keep the existing one.
+                    .id(visibleItems.map(\.id))
                     .accessibilityValue("\(selection.count) item\(selection.count == 1 ? "" : "s") selected")
                     .onChange(of: selection) {
                         scrollToSelection(using: proxy)
@@ -523,12 +529,12 @@ final class ItemTransferViewModel: ObservableObject, Identifiable {
         case .personal:
             return .personal(folderId: folderId)
         case .organization(let id):
-            return .organization(id: id, collectionId: collectionId)
+            return .organization(id: id, collectionId: collectionId, folderId: folderId)
         }
     }
 
+    /// Folders are per-user and valid in every vault, so only the collection is reset.
     func destinationOwnerChanged() {
-        folderId = nil
         collectionId = nil
     }
 
@@ -684,20 +690,19 @@ private struct ItemTransferSheetContent: View {
                         viewModel.destinationOwnerChanged()
                     }
 
-                    switch viewModel.destinationOwner {
-                    case .personal:
-                        SearchableSelect(
-                            title: "Folder",
-                            selection: $viewModel.folderId,
-                            options: folderOptions
-                        )
-                    case .organization:
+                    if case .organization = viewModel.destinationOwner {
                         SearchableSelect(
                             title: "Collection",
                             selection: $viewModel.collectionId,
                             options: collectionOptions
                         )
                     }
+
+                    SearchableSelect(
+                        title: "Folder",
+                        selection: $viewModel.folderId,
+                        options: folderOptions
+                    )
                 }
 
                 if viewModel.isCrossOwnerMove {

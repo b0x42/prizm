@@ -423,10 +423,11 @@ extension VaultItem {
 /// A destination supported by item move and duplicate operations.
 ///
 /// Personal items may have a folder. Organization items may have one selected
-/// collection; `nil` means the organization's default collection.
+/// collection; `nil` means the organization's default collection. Folders are per-user
+/// in Bitwarden, so organization items can be filed in a personal folder too.
 nonisolated enum VaultItemDestination: Equatable, Hashable {
     case personal(folderId: String?)
-    case organization(id: String, collectionId: String?)
+    case organization(id: String, collectionId: String?, folderId: String?)
 }
 
 nonisolated extension DraftVaultItem {
@@ -450,8 +451,8 @@ nonisolated extension DraftVaultItem {
             folderId = destinationFolderId
             organizationId = nil
             collectionIds = []
-        case .organization(let id, let collectionId):
-            folderId = nil
+        case .organization(let id, let collectionId, let destinationFolderId):
+            folderId = destinationFolderId
             organizationId = id
             collectionIds = collectionId.map { [$0] } ?? []
         }
