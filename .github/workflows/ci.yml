@@ -12,7 +12,8 @@ permissions:
 jobs:
   test:
     name: Build & Test
-    runs-on: macos-26
+    # Intel pool: the macos-26 arm64 queue repeatedly failed to acquire a runner.
+    runs-on: macos-26-intel
 
     steps:
       - name: Checkout
