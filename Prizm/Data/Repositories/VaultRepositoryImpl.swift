@@ -135,6 +135,13 @@ actor VaultRepositoryImpl: VaultRepository {
         for folder in folderStore {
             bySelection[.folder(folder.id)] = sorted(active.filter { $0.folderId == folder.id })
         }
+        // A folderId pointing to a folder missing from the sync is treated as no folder,
+        // so such items stay reachable from the sidebar.
+        let knownFolderIds = Set(folderStore.map(\.id))
+        bySelection[.noFolder] = sorted(active.filter { item in
+            guard let folderId = item.folderId else { return true }
+            return !knownFolderIds.contains(folderId)
+        })
         // Index by collection - cover all collectionIds referenced in items, not just those
         // present in collectionStore. Items may reference collections that haven't been fetched
         // yet (e.g. before the first full sync), so we union both sources.
@@ -170,6 +177,7 @@ actor VaultRepositoryImpl: VaultRepository {
         for folder in folderStore {
             counts[.folder(folder.id)] = bySelection[.folder(folder.id)]?.count ?? 0
         }
+        counts[.noFolder] = bySelection[.noFolder]?.count ?? 0
         for colId in allCollectionIds {
             counts[.collection(colId)] = bySelection[.collection(colId), default: []].count
         }

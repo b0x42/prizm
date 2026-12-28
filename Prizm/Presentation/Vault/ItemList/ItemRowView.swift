@@ -20,6 +20,8 @@ struct ItemRowView: View {
     var searchQuery:   String? = nil
     /// Org name shown as a small badge when the item belongs to an organization (FR task 6.1).
     var orgName:       String? = nil
+    /// Folder name shown as a badge next to the org badge when the item is filed in a folder.
+    var folderName:    String? = nil
     var isEmphasized:  Bool = false
 
     var body: some View {
@@ -51,29 +53,41 @@ struct ItemRowView: View {
                         )
                         .lineLimit(1)
                 }
-                if let org = orgName {
-                    Text(org)
-                        .font(Typography.listSubtitle)
-                        .foregroundStyle(
-                            isEmphasized
-                                ? DesignColor.selectedContentForeground
-                                : Color.secondary
-                        )
-                        .lineLimit(1)
-                        .padding(.horizontal, Spacing.badgeHorizontal)
-                        .padding(.vertical, Spacing.badgeVertical)
-                        .background(
-                            isEmphasized
-                                ? DesignColor.selectedContentForeground.opacity(0.16)
-                                : Color.accentColor.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: Spacing.badgeCornerRadius)
-                        )
+                if orgName != nil || folderName != nil {
+                    HStack(spacing: Spacing.badgeHorizontal) {
+                        if let orgName {
+                            badge(Text(orgName))
+                        }
+                        if let folderName {
+                            badge(Text("\(Image(systemName: "folder")) \(folderName)"))
+                                .accessibilityLabel("Folder \(folderName)")
+                        }
+                    }
                 }
             }
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private func badge(_ label: Text) -> some View {
+        label
+            .font(Typography.listSubtitle)
+            .foregroundStyle(
+                isEmphasized
+                    ? DesignColor.selectedContentForeground
+                    : Color.secondary
+            )
+            .lineLimit(1)
+            .padding(.horizontal, Spacing.badgeHorizontal)
+            .padding(.vertical, Spacing.badgeVertical)
+            .background(
+                isEmphasized
+                    ? DesignColor.selectedContentForeground.opacity(0.16)
+                    : Color.accentColor.opacity(0.12),
+                in: RoundedRectangle(cornerRadius: Spacing.badgeCornerRadius)
+            )
     }
 
     // MARK: - Highlighted text helpers

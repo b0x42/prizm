@@ -65,6 +65,8 @@ final class MockVaultRepository: VaultRepository {
             return populatedItems.filter { $0.content.matchesType(itemType) }
         case .folder(let folderId):
             return populatedItems.filter { $0.folderId == folderId }
+        case .noFolder:
+            return populatedItems.filter { $0.folderId == nil }
         case .trash:
             return populatedItems.filter(\.isDeleted)
         case .newFolder:

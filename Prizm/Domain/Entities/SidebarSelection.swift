@@ -48,6 +48,8 @@ nonisolated enum SidebarSelection {
     case favorites
     case type(ItemType)
     case folder(String)
+    /// Active items not filed in any known folder.
+    case noFolder
     /// Soft-deleted items awaiting permanent removal (Bitwarden Trash).
     case trash
     /// Transient state while the user is typing a new folder name inline.
@@ -67,6 +69,7 @@ extension SidebarSelection {
         case .favorites:                     return "Favorites"
         case .type(let type):                return type.displayName
         case .folder:                        return "Folder"
+        case .noFolder:                      return "No Folder"
         case .trash:                         return "Trash"
         case .newFolder:                     return "New Folder"
         case .organization:                  return "Organization"
@@ -83,6 +86,7 @@ nonisolated extension SidebarSelection: Hashable {
         case (.favorites, .favorites):                                   return true
         case (.type(let a), .type(let b)):                               return a == b
         case (.folder(let a), .folder(let b)):                           return a == b
+        case (.noFolder, .noFolder):                                     return true
         case (.trash, .trash):                                           return true
         case (.newFolder, .newFolder):                                   return true
         case (.organization(let a), .organization(let b)):               return a == b
@@ -103,6 +107,7 @@ nonisolated extension SidebarSelection: Hashable {
         case .organization(let id):              hasher.combine(6); hasher.combine(id)
         case .collection(let id):                hasher.combine(7); hasher.combine(id)
         case .newCollection(let orgId):          hasher.combine(8); hasher.combine(orgId)
+        case .noFolder:                          hasher.combine(9)
         }
     }
 }

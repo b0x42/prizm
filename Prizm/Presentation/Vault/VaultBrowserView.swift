@@ -478,6 +478,7 @@ struct VaultBrowserView: View {
                     searchQuery: viewModel.searchQuery.isEmpty ? nil : viewModel.searchQuery,
                     onClearSearch: { clearSearch() },
                     organizations: viewModel.organizations,
+                    folders: viewModel.folders,
                     onDelete: { id in await viewModel.performSoftDelete(id: id) },
                     onToggleFavorite: { viewModel.toggleFavorite(item: $0) },
                     onAddToFavorites: { viewModel.addToFavorites(items: $0) },

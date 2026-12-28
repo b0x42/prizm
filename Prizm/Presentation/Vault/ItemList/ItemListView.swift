@@ -17,6 +17,8 @@ struct ItemListView: View {
     var onClearSearch: (() -> Void)? = nil
     /// Organizations list for resolving org names shown on item rows (6.1).
     var organizations: [Organization] = []
+    /// Folders list for resolving the folder name shown on item rows.
+    var folders: [Folder] = []
     /// Called when the user confirms moving an item to Trash from the row context menu.
     /// Nil disables the delete context-menu action (e.g. when trash actions are unavailable).
     var onDelete: ((String) async -> Void)? = nil
@@ -100,6 +102,7 @@ struct ItemListView: View {
                                         faviconLoader: faviconLoader,
                                         searchQuery: searchQuery,
                                         orgName: orgName(for: item),
+                                        folderName: folderName(for: item),
                                         isEmphasized: selection.contains(item.id)
                                     )
                                         .tag(item.id)
@@ -330,6 +333,12 @@ struct ItemListView: View {
         return organizations.first(where: { $0.id == orgId })?.name
     }
 
+    /// Returns the folder name for a vault item, or nil when it is not filed in a known folder.
+    private func folderName(for item: VaultItem) -> String? {
+        guard let folderId = item.folderId else { return nil }
+        return folders.first(where: { $0.id == folderId })?.name
+    }
+
     private func contextItems(for clickedItem: VaultItem) -> [VaultItem] {
         guard selection.contains(clickedItem.id), selection.count > 1 else {
             return [clickedItem]
@@ -367,6 +376,7 @@ private struct HoverableItemListRow: View {
     let faviconLoader: FaviconLoader
     let searchQuery: String?
     let orgName: String?
+    let folderName: String?
     let isEmphasized: Bool
 
     @State private var isHovered = false
@@ -379,6 +389,7 @@ private struct HoverableItemListRow: View {
             faviconLoader: faviconLoader,
             searchQuery: searchQuery,
             orgName: orgName,
+            folderName: folderName,
             isEmphasized: isEmphasized
         )
         .listRowSeparator(.hidden)

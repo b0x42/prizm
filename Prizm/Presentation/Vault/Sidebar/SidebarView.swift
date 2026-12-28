@@ -333,6 +333,11 @@ struct SidebarView: View {
                     onRenameFolder: { id, name in onRenameFolder?(id, name) }
                 )
             }
+            // Without any folder, "No Folder" would just duplicate "All Items".
+            if !visibleFolders.isEmpty,
+               (itemCounts[.noFolder] ?? 0) > 0 || selection == .noFolder {
+                SidebarRowView(title: "No Folder", systemImage: "tray", selection: .noFolder, currentSelection: selection, count: itemCounts[.noFolder] ?? 0)
+            }
             if visibleFolders.isEmpty && !isCreatingFolder {
                 Text("No folders")
                     .font(Typography.listSubtitle)

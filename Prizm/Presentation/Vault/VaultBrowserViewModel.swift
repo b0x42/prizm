@@ -464,6 +464,11 @@ final class VaultBrowserViewModel: ObservableObject {
                         $0.folderId == folder.id
                     }.count
                 }
+                let knownFolderIds = Set(folders.map(\.id))
+                counts[.noFolder] = activeItems.filter { item in
+                    guard let folderId = item.folderId else { return true }
+                    return !knownFolderIds.contains(folderId)
+                }.count
                 for collection in collections {
                     counts[.collection(collection.id)] = activeItems.filter {
                         $0.collectionIds.contains(collection.id)
