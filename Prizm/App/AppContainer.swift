@@ -69,10 +69,10 @@ final class AppContainer: ObservableObject {
     // MARK: - Init
 
     init() {
-        let api           = PrizmAPIClientImpl()
         let crypto        = PrizmCryptoServiceImpl()
         let totpCodeGenerator = TOTPCodeGeneratorImpl()
         let keychain      = KeychainServiceImpl()
+        let api           = PrizmAPIClientImpl(tokenStore: SessionTokenStoreImpl(keychain: keychain))
         let biometricKeychain = BiometricKeychainServiceImpl()
         let keyCache      = VaultKeyCache()
         let orgKeyCache   = OrgKeyCache()
@@ -216,25 +216,16 @@ final class AppContainer: ObservableObject {
     }
 
     /// Creates an `ItemEditViewModel` in create mode for the given item type.
-    /// Pass `collectionId` to pre-fill the collection when creating from a collection context (task 5.9 / 7.2).
+    /// `destination` pre-selects the vault, collection and folder the item will be saved to.
     /// Pass the cached `folders`, `organizations`, and `collections` from `VaultBrowserViewModel`.
-    func makeItemCreateViewModel(for type: ItemType, folderId: String? = nil,
-                                 collectionId: String? = nil,
+    func makeItemCreateViewModel(for type: ItemType,
+                                 destination: VaultItemDestination,
                                  folders: [Folder] = [],
                                  organizations: [Organization] = [],
                                  collections: [OrgCollection] = []) -> ItemEditViewModel {
-        // Pre-populate org and collection when creating in a collection context.
-        var orgId: String? = nil
-        var colIds: [String] = []
-        if let colId = collectionId,
-           let col = collections.first(where: { $0.id == colId }) {
-            orgId  = col.organizationId
-            colIds = [colId]
-        }
-        return ItemEditViewModel(
-            type: type, useCase: createVaultItemUseCase, folders: folders,
-            folderId: folderId, organizationId: orgId, collectionIds: colIds,
-            organizations: organizations, collections: collections
+        ItemEditViewModel(
+            type: type, useCase: createVaultItemUseCase, destination: destination,
+            folders: folders, organizations: organizations, collections: collections
         )
     }
 

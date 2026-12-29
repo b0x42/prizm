@@ -89,12 +89,43 @@ final class VaultBrowserViewModel: ObservableObject {
         return nil
     }
 
-    /// Non-nil when the active sidebar selection is a specific collection.
-    /// Used to pre-fill the collection picker when creating items from a collection context (task 5.9).
-    var selectedCollectionId: String? {
-        if case .collection(let id) = sidebarSelection { return id }
-        return nil
+    /// Where an item created from the current sidebar state should be saved.
+    var createDestination: VaultItemDestination {
+        Self.createDestination(
+            context: navigationContext, selection: sidebarSelection, collections: collections
+        )
     }
+
+    static func createDestination(
+        context: VaultNavigationContext,
+        selection: SidebarSelection,
+        collections: [OrgCollection]
+    ) -> VaultItemDestination {
+        if case .collection(let id) = selection,
+           let collection = collections.first(where: { $0.id == id }) {
+            return .organization(id: collection.organizationId, collectionId: id, folderId: nil)
+        }
+
+        let folderId: String? = if case .folder(let id) = selection { id } else { nil }
+        let organizationId: String
+        if case .organization(let id) = selection {
+            organizationId = id
+        } else if case .organization(let id) = context {
+            organizationId = id
+        } else {
+            return .personal(folderId: folderId)
+        }
+
+        // A collection decides who can read the item, so it is only pre-selected when there is
+        // no choice to make. Otherwise the form asks the user.
+        let candidates = collections.filter { $0.organizationId == organizationId }
+        return .organization(
+            id: organizationId,
+            collectionId: candidates.count == 1 ? candidates[0].id : nil,
+            folderId: folderId
+        )
+    }
+
     @Published private(set) var lastSyncedAt: Date?
     @Published var syncErrorMessage: String? = nil
     /// Reflects whether an inline item form is currently open. Used by `MenuBarViewModel`

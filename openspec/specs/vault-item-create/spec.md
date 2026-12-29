@@ -29,7 +29,7 @@ The system SHALL display a "Folder" picker in both the item edit sheet and the i
 ---
 
 ### Requirement: Create and edit sheets include an org collection picker for org items
-The system SHALL display an organization name (read-only) and a "Collection" picker in the item edit sheet when the item belongs to an organization. In the create sheet, when the sidebar context is `.collection(id)`, the org and collection SHALL be pre-selected (passed via `selectedCollectionId` from `VaultBrowserViewModel`). The collection picker SHALL list all `OrgCollection` entries for the item's organization, sorted alphabetically. The selected collection's id SHALL be included in `collectionIds[]` in the cipher payload when saving.
+The system SHALL display an organization name (read-only) and a "Collection" picker in the item edit sheet when the item belongs to an organization. In the create sheet, when the sidebar context is `.collection(id)`, the org and collection SHALL be pre-selected (resolved by `VaultBrowserViewModel.createDestination`). The collection picker SHALL list all `OrgCollection` entries for the item's organization, sorted alphabetically. The selected collection's id SHALL be included in `collectionIds[]` in the cipher payload when saving.
 
 #### Scenario: Collection picker shown in edit sheet for org item
 - **WHEN** the user opens the edit sheet for an org item
@@ -39,6 +39,18 @@ The system SHALL display an organization name (read-only) and a "Collection" pic
 - **GIVEN** the user clicked `+` with `.collection("col1")` active in the sidebar
 - **WHEN** the create sheet opens
 - **THEN** the org and collection "col1" SHALL be pre-selected
+
+#### Scenario: Organization pre-selected when creating from a filtered vault
+- **GIVEN** the sidebar is filtered on an organization vault
+- **WHEN** the create form opens
+- **THEN** the item SHALL be created in that organization
+- **AND** the selected folder, if any, SHALL be pre-selected
+- **AND** the collection SHALL be pre-selected only when the organization has exactly one
+
+#### Scenario: Collection required for a new org item
+- **GIVEN** a new item targets an organization that has collections
+- **WHEN** no collection is selected
+- **THEN** saving SHALL be disabled and "Choose a collection" SHALL be displayed
 
 #### Scenario: Collection selection included in save payload
 - **GIVEN** the user selects collection "Infrastructure" in the picker

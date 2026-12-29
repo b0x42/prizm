@@ -49,9 +49,21 @@ final class ItemEditViewModel: ObservableObject {
 
     // MARK: - Derived state
 
-    /// `true` when the Name field is non-empty and no save is in-flight.
+    /// `true` when the form is valid and no save is in-flight.
     var canSave: Bool {
-        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty && !isSaving
+        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+            && collectionValidationError == nil
+            && !isSaving
+    }
+
+    /// Non-nil when a new organization item has no collection: the server rejects those.
+    /// Existing items are exempt, as they may legitimately be unassigned.
+    var collectionValidationError: String? {
+        guard !isEditing,
+              let organizationId = draft.organizationId,
+              draft.collectionIds.isEmpty,
+              collections.contains(where: { $0.organizationId == organizationId }) else { return nil }
+        return "Choose a collection"
     }
 
     /// Non-nil when `draft.name` is blank, triggering inline validation.
@@ -129,14 +141,19 @@ final class ItemEditViewModel: ObservableObject {
         subscribeToVaultLock()
     }
 
-    /// Create mode: initialised with a blank draft for the given type.
-    init(type: ItemType, useCase: any CreateVaultItemUseCase, folders: [Folder] = [],
-         folderId: String? = nil, organizationId: String? = nil, collectionIds: [String] = [],
+    /// Create mode: initialised with a blank draft for the given type and destination.
+    init(type: ItemType, useCase: any CreateVaultItemUseCase,
+         destination: VaultItemDestination, folders: [Folder] = [],
          organizations: [Organization] = [], collections: [OrgCollection] = []) {
         var blank = DraftVaultItem.blank(type: type)
-        blank.folderId       = folderId
-        blank.organizationId = organizationId
-        blank.collectionIds  = collectionIds
+        switch destination {
+        case .personal(let folderId):
+            blank.folderId = folderId
+        case .organization(let id, let collectionId, let folderId):
+            blank.organizationId = id
+            blank.collectionIds  = collectionId.map { [$0] } ?? []
+            blank.folderId       = folderId
+        }
         self.draft         = blank
         self.original      = blank
         self.editUseCase   = nil

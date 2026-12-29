@@ -210,23 +210,14 @@ struct PrizmApp: App {
                     }
                     return vm
                 },
-                makeCreateViewModel: { [vaultBrowserVM = rootVM.vaultBrowserVM] type, contextId in
-                    // contextId is either a folderId (personal item) or collectionId (org item),
-                    // determined by whether the current sidebar selection is a collection.
-                    let cols = vaultBrowserVM.collections
-                    let isCollection = contextId != nil && cols.contains(where: { $0.id == contextId })
-                    let vm: ItemEditViewModel
-                    if isCollection {
-                        vm = container.makeItemCreateViewModel(
-                            for: type, collectionId: contextId,
-                            folders: vaultBrowserVM.folders, organizations: vaultBrowserVM.organizations, collections: cols
-                        )
-                    } else {
-                        vm = container.makeItemCreateViewModel(
-                            for: type, folderId: contextId,
-                            folders: vaultBrowserVM.folders, organizations: vaultBrowserVM.organizations, collections: cols
-                        )
-                    }
+                makeCreateViewModel: { [vaultBrowserVM = rootVM.vaultBrowserVM] type, destination in
+                    let vm = container.makeItemCreateViewModel(
+                        for: type,
+                        destination: destination,
+                        folders: vaultBrowserVM.folders,
+                        organizations: vaultBrowserVM.organizations,
+                        collections: vaultBrowserVM.collections
+                    )
                     vm.onSaveSuccess = { [weak vaultBrowserVM] item in
                         vaultBrowserVM?.handleItemSaved(item)
                     }

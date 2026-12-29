@@ -96,6 +96,11 @@ struct ItemEditView: View {
                                 options: collectionOptions(orgCollections),
                                 displaysLabel: false
                             )
+                            if let collectionError = viewModel.collectionValidationError {
+                                Text(collectionError)
+                                    .font(Typography.utility)
+                                    .foregroundStyle(.red)
+                            }
                             Spacer()
                         }
                         .padding(.vertical, Spacing.rowVertical)

@@ -14,7 +14,7 @@ struct VaultBrowserView: View {
     let faviconLoader: FaviconLoader
     let totpCodeGenerator: any TOTPCodeGenerating
     let makeEditViewModel: (VaultItem) -> ItemEditViewModel
-    let makeCreateViewModel: (ItemType, String?) -> ItemEditViewModel
+    let makeCreateViewModel: (ItemType, VaultItemDestination) -> ItemEditViewModel
     let makeMoveViewModel: ([VaultItem]) -> ItemTransferViewModel
     let makeDuplicateViewModel: ([VaultItem]) -> ItemTransferViewModel
     /// Factory for creating `AttachmentAddViewModel` - injected from AppContainer to
@@ -660,10 +660,7 @@ struct VaultBrowserView: View {
 
     private func openCreateEditor(for type: ItemType) {
         viewModel.createItemType = type
-        createViewModel = makeCreateViewModel(
-            type,
-            viewModel.selectedCollectionId ?? viewModel.selectedFolderId
-        )
+        createViewModel = makeCreateViewModel(type, viewModel.createDestination)
         viewModel.setItemEditing(true)
     }
 
